@@ -1,0 +1,191 @@
+# ==================== USER SERVICE ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: hexaxotics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+        - name: user-service
+          image: mohamedfarid22/depi:user-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4001
+          env:
+            - name: PORT
+              value: "4001"
+            - name: DB_PATH
+              value: "/data/hexaxotics.db"
+          volumeMounts:
+            - name: sqlite-db
+              mountPath: /data/hexaxotics.db
+      volumes:
+        - name: sqlite-db
+          hostPath:
+            path: /mnt/depi-project/hexaxotics.db
+            type: File
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: hexaxotics
+spec:
+  selector:
+    app: user-service
+  ports:
+    - port: 4001
+      targetPort: 4001
+---
+# ==================== CATALOG SERVICE ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-service
+  namespace: hexaxotics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-service
+  template:
+    metadata:
+      labels:
+        app: catalog-service
+    spec:
+      containers:
+        - name: catalog-service
+          image: mohamedfarid22/depi:catalog-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4002
+          env:
+            - name: PORT
+              value: "4002"
+            - name: DB_PATH
+              value: "/data/hexaxotics.db"
+          volumeMounts:
+            - name: sqlite-db
+              mountPath: /data/hexaxotics.db
+      volumes:
+        - name: sqlite-db
+          hostPath:
+            path: /mnt/depi-project/hexaxotics.db
+            type: File
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+  namespace: hexaxotics
+spec:
+  selector:
+    app: catalog-service
+  ports:
+    - port: 4002
+      targetPort: 4002
+---
+# ==================== SEARCH SERVICE ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search-service
+  namespace: hexaxotics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: search-service
+  template:
+    metadata:
+      labels:
+        app: search-service
+    spec:
+      containers:
+        - name: search-service
+          image: mohamedfarid22/depi:search-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4003
+          env:
+            - name: PORT
+              value: "4003"
+            - name: DB_PATH
+              value: "/data/hexaxotics.db"
+          volumeMounts:
+            - name: sqlite-db
+              mountPath: /data/hexaxotics.db
+      volumes:
+        - name: sqlite-db
+          hostPath:
+            path: /mnt/depi-project/hexaxotics.db
+            type: File
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: search-service
+  namespace: hexaxotics
+spec:
+  selector:
+    app: search-service
+  ports:
+    - port: 4003
+      targetPort: 4003
+---
+# ==================== PAYMENT SERVICE ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: hexaxotics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+    spec:
+      containers:
+        - name: payment-service
+          image: mohamedfarid22/depi:payment-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4004
+          env:
+            - name: PORT
+              value: "4004"
+            - name: DB_PATH
+              value: "/data/hexaxotics.db"
+          volumeMounts:
+            - name: sqlite-db
+              mountPath: /data/hexaxotics.db
+      volumes:
+        - name: sqlite-db
+          hostPath:
+            path: /mnt/depi-project/hexaxotics.db
+            type: File
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: hexaxotics
+spec:
+  selector:
+    app: payment-service
+  ports:
+    - port: 4004
+      targetPort: 4004
