@@ -25,53 +25,59 @@ services:
     restart: unless-stopped
 
   user-service:
-    build: ./backend/user-service
+    build:
+      context: ./backend
+      dockerfile: user-service/Dockerfile
     image: hexa-user:v1
     container_name: hexa-user-service
     environment:
       - PORT=4001
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      - DATABASE_URL=${DATABASE_URL:-}
+      - DATABASE_CA_CERT=${DATABASE_CA_CERT:-}
     networks:
       - hexa-network
     restart: unless-stopped
 
   catalog-service:
-    build: ./backend/catalog-service
+    build:
+      context: ./backend
+      dockerfile: catalog-service/Dockerfile
     image: hexa-catalog:v1
     container_name: hexa-catalog-service
     environment:
       - PORT=4002
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      - DATABASE_URL=${DATABASE_URL:-}
+      - DATABASE_CA_CERT=${DATABASE_CA_CERT:-}
     networks:
       - hexa-network
     restart: unless-stopped
 
   search-service:
-    build: ./backend/search-service
+    build:
+      context: ./backend
+      dockerfile: search-service/Dockerfile
     image: hexa-search:v1
     container_name: hexa-search-service
     environment:
       - PORT=4003
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      - DATABASE_URL=${DATABASE_URL:-}
+      - DATABASE_CA_CERT=${DATABASE_CA_CERT:-}
     networks:
       - hexa-network
     restart: unless-stopped
 
   payment-service:
-    build: ./backend/payment-service
+    build:
+      context: ./backend
+      dockerfile: payment-service/Dockerfile
     image: hexa-payment:v1
     container_name: hexa-payment-service
     environment:
       - PORT=4004
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      - EMAIL_USER=${EMAIL_USER:-}
+      - EMAIL_PASS=${EMAIL_PASS:-}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - DATABASE_CA_CERT=${DATABASE_CA_CERT:-}
     networks:
       - hexa-network
     restart: unless-stopped

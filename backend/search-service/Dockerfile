@@ -1,7 +1,8 @@
 FROM node:20-slim
-WORKDIR /app
-COPY package*.json ./
-RUN npm install --omit=dev
-COPY . .
+WORKDIR /app/backend
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY lib ./lib
+COPY search-service/src ./search-service/src
 EXPOSE 4003
-CMD ["node", "src/server.js"]
+CMD ["node", "search-service/src/server.js"]

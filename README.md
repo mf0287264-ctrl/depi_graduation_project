@@ -59,39 +59,18 @@ The core of this project is to deploy a multi-service e-commerce platform (web, 
 
 The platform is designed around a multi-service containerized architecture orchestrated via **Docker Compose** and fronted by an **Nginx Reverse Proxy**:
 
-```
-                          ┌────────────────────────┐
-                          │     Client / Browser   │
-                          └───────────┬────────────┘
-                                      │ Port 80
-                                      ▼
-                      ┌────────────────────────────────┐
-                      │    Nginx Reverse Proxy (Port 80)│
-                      └───────┬──────────────┬─────────┘
-                              │              │
-             ┌────────────────┘              └────────────────────────┐
-             │ Path: /                                                 │ Path: /api/*
-             ▼                                                         ▼
-  ┌──────────────────────┐                     ┌───────────────────────────────────────────────┐
-  │   React / Vite UI    │                     │              Backend Microservices            │
-  │  (frontend container)│                     │                                               │
-  └──────────────────────┘                     │  • /api/user-service/    ──▶ user-service:4001 │
-                                               │  • /api/catalog-service/ ──▶ catalog-service:4002│
-                                               │  • /api/search-service/  ──▶ search-service:4003 │
-                                               │  • /api/payment-service/ ──▶ payment-service:4004│
-                                               └───────────────────────┬───────────────────────┘
-                                                                       │ Shared Volume
-                                                                       ▼
-                                                           ┌──────────────────────┐
-                                                           │    hexaxotics.db     │
-                                                           │   (SQLite Database)  │
-                                                           └──────────────────────┘
+```mermaid
+flowchart LR
+    Browser --> Nginx
+    Nginx --> Frontend
+    Nginx --> API["User, Catalog, Search and Payment"]
+    API -->|TLS| DB["Supabase PostgreSQL"]
 ```
 
 ### Key Components Added:
 1. **Docker Compose (`docker-compose.yml`)**:
    - Manages and links all services together in a private bridge network (`hexa-network`).
-   - Configures persistent storage for the shared database (`hexaxotics.db`).
+   - Connects the four backend services to the private `hexa` schema on Supabase PostgreSQL.
    - Sets environment configurations, health restart policies (`unless-stopped`), and service dependencies.
 2. **Nginx Reverse Proxy (`nginx/nginx.conf`)**:
    - Acts as the unified gateway on port `80`.
@@ -106,7 +85,17 @@ The platform is designed around a multi-service containerized architecture orche
 ## 🚀 Running the Project Locally with Docker
 
 ### Prerequisites
-- [Docker](https://www.docker.com/) & Docker Compose installed.
+- [Docker](https://www.docker.com/) and Docker Compose.
+- A project-root `.env` with the backend-only `DATABASE_URL`. For a fresh copy, use `.env.example` as the template.
+- The schema in `backend/data/postgres-schema.sql` is already deployed to the project's Supabase database. Run it once only when setting up a separate database, then provision the `hexa_runtime` role for login.
+
+Find the connection endpoint under [Connect in the Supabase dashboard](https://supabase.com/dashboard/project/pimxosjszwuawpgfpace).
+For an IPv4-only network, use the **Session pooler** hostname and port shown there with the username `hexa_runtime.pimxosjszwuawpgfpace` and the password for that backend role. The direct connection uses `hexa_runtime` as its username.
+Keep TLS verification enabled. If the provider requires its root certificate, set `DATABASE_CA_CERT` to the trusted PEM with literal `\n` between lines.
+
+For Jenkins, save the connection string as the secret-text credential `hexa-database-url` before running Deploy.
+For local Node development, use Node.js 20.12 or newer, run `npm ci --prefix backend` and `npm ci --prefix frontend`, then `npm run dev`.
+Set `EMAIL_USER` and `EMAIL_PASS` only when Gmail notifications are needed.
 
 ### 1. Build and Run All Services
 From the root directory, start the entire stack:

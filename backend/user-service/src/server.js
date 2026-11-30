@@ -1,3 +1,4 @@
+const { health } = require('../../lib/db');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -28,9 +29,7 @@ app.use('/', authRoutes);
 app.use('/', wishlistRoutes);
 
 // Health check
-app.get('/health', (req, res) => {
-    res.json({ service: 'user-service', status: 'healthy', port: PORT, timestamp: new Date() });
-});
+app.get('/health', health('user-service', 'users', PORT));
 
 app.listen(PORT, () => {
     console.log(`🚀 [User Service] running on http://localhost:${PORT}`);

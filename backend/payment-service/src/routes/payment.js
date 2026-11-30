@@ -3,17 +3,14 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const nodemailer = require('nodemailer');
-const db = require('../config/db');
+const { query, route } = require('../../../lib/db');
 
-// Transporter configuration matching original server.js
-const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        user: process.env.EMAIL_USER || 'hexaxotics@gmail.com',
-        pass: process.env.EMAIL_PASS || 'izmw mzcn qyyr ycqn'
-    }
-});
-
+const transporter = process.env.EMAIL_USER && process.env.EMAIL_PASS
+    ? nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS }
+    })
+    : null;
 // Helper to find image asset on disk
 function resolveAssetPath(image) {
     if (!image) return null;
@@ -35,11 +32,15 @@ router.post('/send-order-email', async (req, res) => {
         return res.status(400).json({ error: "userEmail and carModel are required" });
     }
 
+    if (!transporter) {
+        return res.status(200).json({ success: false, message: 'Email delivery is unconfigured' });
+    }
+
     const imagePath = resolveAssetPath(image);
     const imageName = imagePath ? path.basename(imagePath) : 'car.jpg';
 
     const mailOptions = {
-        from: '"HEXA XOTICS" <hexaxotics@gmail.com>',
+        from: { name: 'HEXA XOTICS', address: process.env.EMAIL_USER },
         to: userEmail,
         subject: 'Order Confirmation - HEXA XOTICS',
         html: `
@@ -52,7 +53,7 @@ router.post('/send-order-email', async (req, res) => {
                 <p>Thank you for choosing HEXA XOTICS. Your exotic automobile reservation has been finalized.</p>
                 <div style="background: #f9f9f9; padding: 18px; border-radius: 8px; border: 1px solid #eaeaea;">
                     <h3 style="margin-top: 0; color: #111;">Order Details:</h3>
-                    ${fs.existsSync(imagePath) ? `<img src="cid:carImage" alt="Car" style="width: 100%; max-width: 380px; display: block; margin: 0 auto 15px; border-radius: 6px;">` : ''}
+                    ${imagePath && fs.existsSync(imagePath) ? `<img src="cid:carImage" alt="Car" style="width: 100%; max-width: 380px; display: block; margin: 0 auto 15px; border-radius: 6px;">` : ''}
                     <p><strong>Car:</strong> ${carModel}</p>
                     <p><strong>Total Paid:</strong> <span style="color: #c71585; font-weight: bold; font-size: 18px;">${totalPrice}</span></p>
                     <p><strong>Status:</strong> Confirmed & Preparing for White-Glove Delivery</p>
@@ -88,50 +89,34 @@ router.post('/send-order-email', async (req, res) => {
     }
 });
 
-// POST /api/checkout or /api/orders
-router.post('/checkout', (req, res) => {
+router.post('/checkout', route(async (req, res) => {
     const {
-        userId, userEmail, carId, carModel,
-        basePrice, luxuryTax, docFee, totalPrice,
+        userId, userEmail, carId, carModel, basePrice, luxuryTax, docFee, totalPrice,
         paymentMethod, cardNumber, cardholderName
     } = req.body;
 
-    const cardLast4 = cardNumber ? cardNumber.replace(/\s/g, '').slice(-4) : 'N/A';
-
-    const sql = `INSERT INTO orders (
-        user_id, user_email, car_id, car_model,
-        base_price, luxury_tax, doc_fee, total_price,
-        payment_method, card_last4, cardholder_name
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-
-    db.run(sql, [
-        userId || null, userEmail || '', carId || null, carModel || 'Exotic Supercar',
-        basePrice || 0, luxuryTax || 0, docFee || 299, totalPrice || 0,
-        paymentMethod || 'Credit Card', cardLast4, cardholderName || ''
-    ], function(err) {
-        if (err) return res.status(400).json({ error: err.message });
-        res.status(201).json({
-            success: true,
-            message: "Order placed and payment processed successfully!",
-            orderId: this.lastID,
-            order: {
-                id: this.lastID,
-                carModel,
-                totalPrice,
-                cardLast4
-            }
-        });
+    const cardLast4 = typeof cardNumber === 'string' && cardNumber
+        ? cardNumber.replace(/\s/g, '').slice(-4)
+        : 'N/A';
+    const { rows: [order] } = await query(
+        'INSERT INTO hexa.orders (user_id, user_email, car_id, car_model, base_price, luxury_tax, doc_fee, total_price, payment_method, card_last4, cardholder_name) ' +
+        'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id',
+        [userId || null, userEmail || '', carId || null, carModel || 'Exotic Supercar', basePrice || 0,
+            luxuryTax || 0, docFee || 299, totalPrice || 0, paymentMethod || 'Credit Card',
+            cardLast4, cardholderName || '']
+    );
+    res.status(201).json({
+        success: true,
+        message: 'Order placed successfully!',
+        orderId: order.id,
+        order: { id: order.id, carModel, totalPrice, cardLast4 }
     });
-});
+}));
 
-// GET /api/orders/:id
-router.get('/orders/:id', (req, res) => {
-    const sql = "SELECT * FROM orders WHERE id = ?";
-    db.get(sql, [req.params.id], (err, order) => {
-        if (err) return res.status(400).json({ error: err.message });
-        if (!order) return res.status(404).json({ error: "Order not found" });
-        res.json({ message: "success", data: order });
-    });
-});
+router.get('/orders/:id', route(async (req, res) => {
+    const { rows: [order] } = await query('SELECT * FROM hexa.orders WHERE id = $1', [req.params.id]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    res.json({ message: 'success', data: order });
+}));
 
 module.exports = router;
