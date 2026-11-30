@@ -34,8 +34,10 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sh 'docker compose down'
-                sh 'docker compose up -d'
+                withCredentials([string(credentialsId: 'hexa-database-url', variable: 'DATABASE_URL')]) {
+                    sh 'docker compose down'
+                    sh 'docker compose up -d'
+                }
             }
         }
 

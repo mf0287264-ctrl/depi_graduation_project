@@ -1,3 +1,4 @@
+const { health } = require('../../lib/db');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -25,9 +26,7 @@ app.use('/api', carsRoutes);
 app.use('/', carsRoutes);
 
 // Health check
-app.get('/health', (req, res) => {
-    res.json({ service: 'catalog-service', status: 'healthy', port: PORT, timestamp: new Date() });
-});
+app.get('/health', health('catalog-service', 'cars', PORT));
 
 app.listen(PORT, () => {
     console.log(`🚀 [Catalog Service] running on http://localhost:${PORT}`);

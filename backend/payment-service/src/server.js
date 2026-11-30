@@ -1,3 +1,4 @@
+const { health } = require('../../lib/db');
 const express = require('express');
 const cors = require('cors');
 const paymentRoutes = require('./routes/payment');
@@ -17,9 +18,7 @@ app.use('/api', paymentRoutes);
 app.use('/', paymentRoutes);
 
 // Health check
-app.get('/health', (req, res) => {
-    res.json({ service: 'payment-service', status: 'healthy', port: PORT, timestamp: new Date() });
-});
+app.get('/health', health('payment-service', 'orders', PORT));
 
 app.listen(PORT, () => {
     console.log(`🚀 [Payment Service] running on http://localhost:${PORT}`);
