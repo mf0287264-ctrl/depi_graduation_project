@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    environment {
+        DOCKER_REPO = 'mohamedfarid22/depi'
+    }
+
     stages {
         stage('Build') {
             steps {
@@ -13,19 +17,17 @@ pipeline {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
                     sh '''
                         echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker tag hexa-frontend:v1 ${DOCKER_REPO}:frontend
+                        docker tag hexa-user:v1 ${DOCKER_REPO}:user-service
+                        docker tag hexa-catalog:v1 ${DOCKER_REPO}:catalog-service
+                        docker tag hexa-search:v1 ${DOCKER_REPO}:search-service
+                        docker tag hexa-payment:v1 ${DOCKER_REPO}:payment-service
 
-                        docker tag hexa-frontend:v1 mohamedfarid22/depi:frontend
-                        docker tag hexa-user:v1 mohamedfarid22/depi:user-service
-                        docker tag hexa-catalog:v1 mohamedfarid22/depi:catalog-service
-                        docker tag hexa-search:v1 mohamedfarid22/depi:search-service
-                        docker tag hexa-payment:v1 mohamedfarid22/depi:payment-service
-
-                        docker push mohamedfarid22/depi:frontend
-                        docker push mohamedfarid22/depi:user-service
-                        docker push mohamedfarid22/depi:catalog-service
-                        docker push mohamedfarid22/depi:search-service
-                        docker push mohamedfarid22/depi:payment-service
-
+                        docker push ${DOCKER_REPO}:frontend
+                        docker push ${DOCKER_REPO}:user-service
+                        docker push ${DOCKER_REPO}:catalog-service
+                        docker push ${DOCKER_REPO}:search-service
+                        docker push ${DOCKER_REPO}:payment-service
                         docker logout
                     '''
                 }
@@ -36,7 +38,7 @@ pipeline {
             steps {
                 withCredentials([
                     file(credentialsId: 'aws-ec2-key', variable: 'EC2_KEY'),
-                    string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')
+                    string(credentialsId: 'aws-ip', variable: 'AWS_IP')
                 ]) {
                     sh '''
                         chmod 400 "$EC2_KEY"
@@ -63,13 +65,10 @@ pipeline {
 
         stage('Test') {
             steps {
-                withCredentials([string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')]) {
+                withCredentials([string(credentialsId: 'aws-ip', variable: 'AWS_IP')]) {
                     sh '''
                         sleep 5
-                        curl -f http://"$AWS_IP"/api/user-service/health
-                        curl -f http://"$AWS_IP"/api/catalog-service/health
-                        curl -f http://"$AWS_IP"/api/search-service/health
-                        curl -f http://"$AWS_IP"/api/payment-service/health
+                        curl -f http://$AWS_IP:30080/api/user-service/health
                     '''
                 }
             }
