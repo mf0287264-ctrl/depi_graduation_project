@@ -34,28 +34,45 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sh 'docker compose down'
-                sh 'docker compose up -d'
+                withCredentials([
+                    file(credentialsId: 'aws-ec2-key', variable: 'EC2_KEY'),
+                    string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')
+                ]) {
+                    sh '''
+                        chmod 400 "$EC2_KEY"
+                        ssh -i "$EC2_KEY" -o StrictHostKeyChecking=no ubuntu@"$AWS_IP" '
+                            cd ~/depi-k8s
+                            git fetch origin
+                            git checkout dev
+                            git pull origin dev
+
+                            sudo kubectl apply -R -f k8s/
+                            sudo kubectl create configmap nginx-config --from-file=default.conf=nginx/nginx.conf -n hexaxotics --dry-run=client -o yaml | sudo kubectl apply -f -
+
+                            for tag in frontend user-service catalog-service search-service payment-service; do
+                                sudo k3s crictl pull mohamedfarid22/depi:$tag
+                            done
+
+                            sudo kubectl rollout restart deployment -n hexaxotics
+                            sudo kubectl rollout status deployment -n hexaxotics --timeout=120s
+                        '
+                    '''
+                }
             }
         }
 
         stage('Test') {
             steps {
-                sh 'sleep 5'
-                sh 'curl -f http://localhost/api/user-service/health'
-                sh 'curl -f http://localhost/api/catalog-service/health'
-                sh 'curl -f http://localhost/api/search-service/health'
-                sh 'curl -f http://localhost/api/payment-service/health'
+                withCredentials([string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')]) {
+                    sh '''
+                        sleep 5
+                        curl -f http://"$AWS_IP"/api/user-service/health
+                        curl -f http://"$AWS_IP"/api/catalog-service/health
+                        curl -f http://"$AWS_IP"/api/search-service/health
+                        curl -f http://"$AWS_IP"/api/payment-service/health
+                    '''
+                }
             }
-        }
-    }
-
-    post {
-        success {
-            echo 'Pipeline succeeded! Images pushed and all containers are up and healthy.'
-        }
-        failure {
-            echo 'Pipeline failed! Check Console Output for details.'
         }
     }
 }
