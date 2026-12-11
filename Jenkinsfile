@@ -38,7 +38,7 @@ pipeline {
             steps {
                 withCredentials([
                     file(credentialsId: 'aws-ec2-key', variable: 'EC2_KEY'),
-                    string(credentialsId: 'aws-ip', variable: 'AWS_IP')
+                    string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')
                 ]) {
                     sh '''
                         chmod 400 "$EC2_KEY"
@@ -65,7 +65,7 @@ pipeline {
 
         stage('Test') {
             steps {
-                withCredentials([string(credentialsId: 'aws-ip', variable: 'AWS_IP')]) {
+                withCredentials([string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')]) {
                     sh '''
                         sleep 5
                         curl -f http://$AWS_IP:30080/api/user-service/health
