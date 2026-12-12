@@ -48,8 +48,16 @@ pipeline {
                             git checkout dev
                             git pull origin dev
 
-                            sudo kubectl apply -R -f k8s/
+                            sudo kubectl apply -f k8s/01-namespace.yaml
                             sudo kubectl create configmap nginx-config --from-file=default.conf=nginx/nginx.conf -n hexaxotics --dry-run=client -o yaml | sudo kubectl apply -f -
+
+                            if ! sudo kubectl get secret nginx-tls -n hexaxotics >/dev/null 2>&1; then
+                                openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /tmp/nginx-tls.key -out /tmp/nginx-tls.crt -subj "/CN=localhost"
+                                sudo kubectl create secret tls nginx-tls --cert=/tmp/nginx-tls.crt --key=/tmp/nginx-tls.key -n hexaxotics
+                                rm -f /tmp/nginx-tls.crt /tmp/nginx-tls.key
+                            fi
+
+                            sudo kubectl apply -R -f k8s/
 
                             for tag in frontend user-service catalog-service search-service payment-service; do
                                 sudo k3s crictl pull mohamedfarid22/depi:$tag
@@ -68,7 +76,7 @@ pipeline {
                 withCredentials([string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')]) {
                     sh '''
                         sleep 5
-                        curl -f http://$AWS_IP:30080/api/user-service/health
+                        curl -fk https://$AWS_IP/api/user-service/health
                     '''
                 }
             }
