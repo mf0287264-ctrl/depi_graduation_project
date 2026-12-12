@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, CreditCard, ShieldCheck, Lock, AlertCircle, ArrowLeft } from 'lucide-react';
 import { carService } from '../services/carService';
@@ -12,7 +12,8 @@ const DOC_FEE = 299.00;
 export default function Checkout() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, userId, isAuthenticated } = useAuth();
+  const { user } = useAuth();
+  const checkoutRequest = useRef(null);
 
   const carId = searchParams.get('id');
 
@@ -20,12 +21,6 @@ export default function Checkout() {
   const [loading, setLoading] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState('credit');
   const [termsAgreed, setTermsAgreed] = useState(false);
-
-  // CC fields
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardName, setCardName] = useState(user?.username || '');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvc, setCardCvc] = useState('');
 
   // Processing & Modal state
   const [submitting, setSubmitting] = useState(false);
@@ -58,26 +53,6 @@ export default function Checkout() {
     }
   }, [carId]);
 
-  // Card formatting helpers
-  const handleCardNumberChange = (e) => {
-    let val = e.target.value.replace(/\D/g, '').substring(0, 16);
-    const formatted = val.match(/.{1,4}/g)?.join(' ') || val;
-    setCardNumber(formatted);
-  };
-
-  const handleExpiryChange = (e) => {
-    let val = e.target.value.replace(/\D/g, '').substring(0, 4);
-    if (val.length >= 2) {
-      val = val.substring(0, 2) + '/' + val.substring(2, 4);
-    }
-    setCardExpiry(val);
-  };
-
-  const handleCvcChange = (e) => {
-    let val = e.target.value.replace(/\D/g, '').substring(0, 4);
-    setCardCvc(val);
-  };
-
   // Calculations
   const basePrice = car ? parseFloat(car.price) : 0;
   const luxuryTax = basePrice * TAX_RATE;
@@ -98,70 +73,34 @@ export default function Checkout() {
       return;
     }
 
-    if (paymentMethod === 'credit') {
-      if (!cardNumber || cardNumber.replace(/\s/g, '').length < 16) {
-        setErrorMessage("Please enter a valid 16-digit credit card number.");
-        return;
-      }
-      if (!cardName.trim()) {
-        setErrorMessage("Please enter the cardholder's name.");
-        return;
-      }
-      if (!cardExpiry || cardExpiry.length < 5) {
-        setErrorMessage("Please enter a valid expiration date (MM/YY).");
-        return;
-      }
-      if (!cardCvc || cardCvc.length < 3) {
-        setErrorMessage("Please enter a valid 3 or 4-digit CVC code.");
-        return;
-      }
-    }
-
     setSubmitting(true);
 
     try {
       const carTitle = car ? `${car.make} ${car.model}` : 'Exotic Supercar';
       const carImage = car ? formatImageUrl(car.image_url) : '/assets/hero2.jpg';
-      const formattedTotal = currencyFormatter.format(totalAmount);
-
-      // 1. Record Order in Payment Microservice
-      const orderRes = await paymentService.checkout({
-        userId: userId || null,
-        userEmail: user?.email || 'guest@hexaxotics.com',
-        carId: car?.id || null,
-        carModel: carTitle,
-        basePrice,
-        luxuryTax,
-        docFee: DOC_FEE,
-        totalPrice: totalAmount,
-        paymentMethod: paymentMethod === 'credit' ? 'Credit Card' : 'PayPal',
-        cardNumber,
-        cardholderName: cardName
-      });
-
-      // 2. Dispatch Order Confirmation Email via Nodemailer (if email available)
-      const recipientEmail = user?.email;
-      if (recipientEmail) {
-        paymentService.sendOrderEmail({
-          userEmail: recipientEmail,
-          carModel: carTitle,
-          totalPrice: formattedTotal,
-          image: carImage
-        }).catch(err => console.log("Email dispatch background notice:", err));
+      const method = paymentMethod === 'credit' ? 'Credit Card' : 'PayPal';
+      const requestScope = [car?.id, method, user?.id].join(':');
+      if (checkoutRequest.current?.scope !== requestScope) {
+        checkoutRequest.current = { scope: requestScope, id: crypto.randomUUID() };
       }
-
+      const orderRes = await paymentService.checkout(
+        { carId: car?.id, paymentMethod: method }, checkoutRequest.current.id
+      );
+      checkoutRequest.current = null;
+      if (user?.email) paymentService.sendOrderEmail(orderRes.orderId).catch(() => {});
       setConfirmedOrder({
-        orderId: orderRes.orderId || Math.floor(100000 + Math.random() * 900000),
-        carTitle,
+        orderId: orderRes.orderId,
+        carTitle: orderRes.order.carModel || carTitle,
         carImage,
-        basePrice,
-        luxuryTax,
-        totalAmount
+        basePrice: orderRes.order.basePrice,
+        luxuryTax: orderRes.order.luxuryTax,
+        docFee: orderRes.order.docFee,
+        totalAmount: orderRes.order.totalPrice
       });
 
       setOrderModalOpen(true);
     } catch (err) {
-      setErrorMessage("Payment transaction error: " + err.message);
+      setErrorMessage("Could not save your reservation: " + err.message);
     } finally {
       setSubmitting(false);
     }
@@ -201,7 +140,7 @@ export default function Checkout() {
         letterSpacing: '-0.02em',
         marginBottom: '2rem'
       }}>
-        Payment & Secure Acquisition
+        Reserve Your Car
       </h1>
 
       {errorMessage && (
@@ -244,7 +183,7 @@ export default function Checkout() {
             Order Summary
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
-            Review vehicle specifications and itemized fees before confirming your transaction.
+            Review vehicle specifications and itemized fees before confirming your reservation.
           </p>
 
           {/* Car Image Preview */}
@@ -338,7 +277,7 @@ export default function Checkout() {
             Payment Method
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
-            All transactions are encrypted with 256-bit bank-grade SSL security.
+            Select your preferred payment method. No payment is collected here.
           </p>
 
           {/* Credit Card Box */}
@@ -366,66 +305,6 @@ export default function Checkout() {
               </div>
             </label>
 
-            {paymentMethod === 'credit' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', paddingTop: '0.5rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                    Card Number
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="XXXX XXXX XXXX XXXX"
-                    value={cardNumber}
-                    onChange={handleCardNumberChange}
-                    className="input-field"
-                    maxLength={19}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                    Cardholder Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="John Doe"
-                    value={cardName}
-                    onChange={(e) => setCardName(e.target.value)}
-                    className="input-field"
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                      Exp Date (MM/YY)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="MM/YY"
-                      value={cardExpiry}
-                      onChange={handleExpiryChange}
-                      className="input-field"
-                      maxLength={5}
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '4px' }}>
-                      CVC Code
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="CVC"
-                      value={cardCvc}
-                      onChange={handleCvcChange}
-                      className="input-field"
-                      maxLength={4}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* PayPal Box */}
@@ -446,7 +325,7 @@ export default function Checkout() {
                   onChange={() => setPaymentMethod('paypal')}
                   style={{ width: '18px', height: '18px', accentColor: 'var(--brand-magenta)' }}
                 />
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>PayPal Express</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>PayPal</span>
               </div>
               <img
                 src="https://upload.wikimedia.org/wikipedia/commons/b/b5/PayPal.svg"
@@ -485,7 +364,7 @@ export default function Checkout() {
             }}
           >
             <Lock size={18} />
-            {submitting ? 'Processing Transaction...' : 'Confirm Payment & Secure Car'}
+            {submitting ? 'Saving Reservation...' : 'Confirm Reservation'}
           </button>
         </div>
       </div>
@@ -519,7 +398,7 @@ export default function Checkout() {
               Order Confirmed!
             </h2>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
-              Order ID #{confirmedOrder.orderId} &bull; Confirmation email dispatched
+              Order ID #{confirmedOrder.orderId}
             </p>
 
             <div style={{
@@ -562,10 +441,10 @@ export default function Checkout() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                 <span>Doc Fee</span>
-                <span>{currencyFormatter.format(DOC_FEE)}</span>
+                <span>{currencyFormatter.format(confirmedOrder.docFee)}</span>
               </div>
               <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '6px', display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
-                <span style={{ color: 'var(--text-primary)' }}>Total Paid</span>
+                <span style={{ color: 'var(--text-primary)' }}>Order Total</span>
                 <span style={{ color: 'var(--brand-magenta)' }}>{currencyFormatter.format(confirmedOrder.totalAmount)}</span>
               </div>
             </div>

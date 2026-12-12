@@ -1,3 +1,10 @@
+x-backend-env: &backend-env
+  NODE_ENV: production
+  TRUST_PROXY: "1"
+  SUPABASE_URL: ${SUPABASE_URL:-}
+  SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
+  SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+
 services:
   nginx:
     image: nginx:alpine
@@ -32,53 +39,75 @@ services:
     restart: unless-stopped
 
   user-service:
-    build: ./backend/user-service
+    build:
+      context: ./backend
+      dockerfile: user-service/Dockerfile
     image: hexa-user:v1
     container_name: hexa-user-service
     environment:
-      - PORT=4001
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      <<: *backend-env
+      PORT: "4001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch(\"http://127.0.0.1:4001/health\").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     networks:
       - hexa-network
     restart: unless-stopped
 
   catalog-service:
-    build: ./backend/catalog-service
+    build:
+      context: ./backend
+      dockerfile: catalog-service/Dockerfile
     image: hexa-catalog:v1
     container_name: hexa-catalog-service
     environment:
-      - PORT=4002
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      <<: *backend-env
+      PORT: "4002"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch(\"http://127.0.0.1:4002/health\").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     networks:
       - hexa-network
     restart: unless-stopped
 
   search-service:
-    build: ./backend/search-service
+    build:
+      context: ./backend
+      dockerfile: search-service/Dockerfile
     image: hexa-search:v1
     container_name: hexa-search-service
     environment:
-      - PORT=4003
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      <<: *backend-env
+      PORT: "4003"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch(\"http://127.0.0.1:4003/health\").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     networks:
       - hexa-network
     restart: unless-stopped
 
   payment-service:
-    build: ./backend/payment-service
+    build:
+      context: ./backend
+      dockerfile: payment-service/Dockerfile
     image: hexa-payment:v1
     container_name: hexa-payment-service
     environment:
-      - PORT=4004
-      - DB_PATH=/data/hexaxotics.db
-    volumes:
-      - ./hexaxotics.db:/data/hexaxotics.db
+      <<: *backend-env
+      PORT: "4004"
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch(\"http://127.0.0.1:4004/health\").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     networks:
       - hexa-network
     restart: unless-stopped

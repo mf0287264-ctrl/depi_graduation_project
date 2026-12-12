@@ -1,127 +1,51 @@
-const express = require('express');
-const router = express.Router();
-const db = require('../config/db');
+const { Router } = require('express');
+const { db } = require('../../../lib/supabase');
+const { endpoint, result, collect } = require('../../../lib/http');
 
-// GET /api/search
-router.get('/search', (req, res) => {
-    let { make, model, minPrice, maxPrice, priceRange, q, search, sort } = req.query;
-    const searchTerm = q || search;
+const router = Router();
+const presets = {
+    '$100k - $200k': [100000, 200000], '100k-200k': [100000, 200000],
+    '$200k - $500k': [200000, 500000], '200k-500k': [200000, 500000],
+    '$500k+': [500000], '500k+': [500000]
+};
 
-    let conditions = [];
-    let params = [];
+function clean(value) {
+    return typeof value === 'string' ? value.trim().slice(0, 200) : undefined;
+}
+function amount(value) {
+    return value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+}
+function chosen(value) {
+    return value && !['All', 'Select Make', 'Select Model'].includes(value) ? value : null;
+}
 
-    // Keyword Search
-    if (searchTerm && searchTerm.trim() !== '') {
-        const term = `%${searchTerm.trim()}%`;
-        conditions.push(`(
-            make LIKE ? OR 
-            model LIKE ? OR 
-            engine LIKE ? OR 
-            exterior_color LIKE ? OR 
-            interior_color LIKE ? OR
-            CAST(year AS TEXT) LIKE ?
-        )`);
-        params.push(term, term, term, term, term, term);
+router.get('/search', endpoint(async (req, res) => {
+    const make = clean(req.query.make);
+    const model = clean(req.query.model);
+    const searchTerm = clean(req.query.q) || clean(req.query.search);
+    const priceRange = clean(req.query.priceRange);
+    const sort = clean(req.query.sort);
+    let minPrice = clean(req.query.minPrice);
+    let maxPrice = clean(req.query.maxPrice);
+    if (Object.hasOwn(presets, priceRange)) {
+        minPrice = presets[priceRange][0];
+        maxPrice = presets[priceRange][1] ?? maxPrice;
     }
 
-    // Filter by Make
-    if (make && make !== 'All' && make !== 'Select Make') {
-        conditions.push("LOWER(make) = LOWER(?)");
-        params.push(make.trim());
-    }
-
-    // Filter by Model
-    if (model && model !== 'All' && model !== 'Select Model') {
-        conditions.push("LOWER(model) LIKE LOWER(?)");
-        params.push(`%${model.trim()}%`);
-    }
-
-    // Price Range preset parsing
-    if (priceRange) {
-        if (priceRange === '$100k - $200k' || priceRange === '100k-200k') {
-            minPrice = 100000;
-            maxPrice = 200000;
-        } else if (priceRange === '$200k - $500k' || priceRange === '200k-500k') {
-            minPrice = 200000;
-            maxPrice = 500000;
-        } else if (priceRange === '$500k+' || priceRange === '500k+') {
-            minPrice = 500000;
-        }
-    }
-
-    // Min Price
-    if (minPrice !== undefined && minPrice !== '' && !isNaN(Number(minPrice))) {
-        conditions.push("price >= ?");
-        params.push(Number(minPrice));
-    }
-
-    // Max Price
-    if (maxPrice !== undefined && maxPrice !== '' && !isNaN(Number(maxPrice))) {
-        conditions.push("price <= ?");
-        params.push(Number(maxPrice));
-    }
-
-    let whereClause = conditions.length > 0 ? " WHERE " + conditions.join(" AND ") : "";
-
-    // Sorting
-    let orderClause = " ORDER BY id ASC";
-    if (sort === 'price_asc') {
-        orderClause = " ORDER BY price ASC";
-    } else if (sort === 'price_desc') {
-        orderClause = " ORDER BY price DESC";
-    } else if (sort === 'year_desc') {
-        orderClause = " ORDER BY year DESC";
-    } else if (sort === 'year_asc') {
-        orderClause = " ORDER BY year ASC";
-    }
-
-    const sql = `SELECT * FROM cars ${whereClause} ${orderClause}`;
-
-    db.all(sql, params, (err, rows) => {
-        if (err) return res.status(400).json({ error: err.message });
-        res.json({
-            message: "success",
-            total: rows.length,
-            filters: { make, model, minPrice, maxPrice, priceRange, searchTerm },
-            data: rows
-        });
+    const query = db.rpc('search_cars', {
+        make_filter: chosen(make), model_filter: chosen(model), term: searchTerm || null,
+        min_price: amount(minPrice), max_price: amount(maxPrice)
     });
-});
+    if (['price_asc', 'price_desc', 'year_asc', 'year_desc'].includes(sort)) {
+        const [column, direction] = sort.split('_');
+        query.order(column, { ascending: direction === 'asc' });
+    }
+    const data = await collect(query.order('id'));
+    res.json({ message: 'success', total: data.length, filters: { make, model, minPrice, maxPrice, priceRange, searchTerm }, data });
+}));
 
-// GET /api/search/filters - distinct filter options
-router.get('/search/filters', (req, res) => {
-    const makesSql = "SELECT DISTINCT make FROM cars ORDER BY make ASC";
-    const modelsSql = "SELECT make, model FROM cars ORDER BY make, model ASC";
-    const statsSql = "SELECT MIN(price) as minPrice, MAX(price) as maxPrice, COUNT(*) as totalCars FROM cars";
-
-    db.all(makesSql, [], (err, makeRows) => {
-        if (err) return res.status(400).json({ error: err.message });
-
-        db.all(modelsSql, [], (err2, modelRows) => {
-            if (err2) return res.status(400).json({ error: err2.message });
-
-            db.get(statsSql, [], (err3, stats) => {
-                if (err3) return res.status(400).json({ error: err3.message });
-
-                // Group models by make
-                const modelsByMake = {};
-                modelRows.forEach(item => {
-                    if (!modelsByMake[item.make]) {
-                        modelsByMake[item.make] = [];
-                    }
-                    if (!modelsByMake[item.make].includes(item.model)) {
-                        modelsByMake[item.make].push(item.model);
-                    }
-                });
-
-                res.json({
-                    makes: makeRows.map(r => r.make),
-                    modelsByMake,
-                    stats: stats || { minPrice: 10000, maxPrice: 3800000, totalCars: 16 }
-                });
-            });
-        });
-    });
-});
+router.get('/search/filters', endpoint(async (req, res) => {
+    res.json(await result(db.rpc('car_filters')));
+}));
 
 module.exports = router;

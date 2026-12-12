@@ -17,9 +17,9 @@ export async function request(url, options = {}) {
     delete defaultHeaders['Content-Type'];
   }
 
-  const storedUserId = localStorage.getItem('userId');
-  if (storedUserId) {
-    defaultHeaders['x-user-id'] = storedUserId;
+  const token = localStorage.getItem('hexaSessionToken');
+  if (token) {
+    defaultHeaders.Authorization = 'Bearer ' + token;
   }
 
   const config = {
@@ -43,7 +43,7 @@ export async function request(url, options = {}) {
 
     if (!response.ok) {
       const errorMsg = (data && data.error) || (data && data.message) || `HTTP ${response.status}`;
-      throw new Error(errorMsg);
+      throw Object.assign(new Error(errorMsg), { status: response.status });
     }
 
     return data;
@@ -56,6 +56,9 @@ export async function request(url, options = {}) {
 // Helper to format image paths
 export function formatImageUrl(path) {
   if (!path) return '/assets/hero2.jpg';
+  if (path.startsWith('/api/user-service/avatars/')) {
+    return API_URLS.USER_SERVICE + path.slice('/api/user-service'.length);
+  }
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
   const cleanPath = path.replace(/^[\.\/]+/, '');
   return `/${cleanPath}`;

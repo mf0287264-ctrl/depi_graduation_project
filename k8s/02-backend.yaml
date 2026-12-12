@@ -1,4 +1,3 @@
-# ==================== USER SERVICE ====================
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,22 +16,28 @@ spec:
       containers:
         - name: user-service
           image: mohamedfarid22/depi:user-service
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4001
           env:
             - name: PORT
               value: "4001"
-            - name: DB_PATH
-              value: "/data/hexaxotics.db"
-          volumeMounts:
-            - name: sqlite-db
-              mountPath: /data/hexaxotics.db
-      volumes:
-        - name: sqlite-db
-          hostPath:
-            path: /mnt/depi-project/hexaxotics.db
-            type: File
+            - name: NODE_ENV
+              value: production
+            - name: TRUST_PROXY
+              value: "1"
+          envFrom:
+            - secretRef:
+                name: hexa-supabase
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4001
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 4001
 ---
 apiVersion: v1
 kind: Service
@@ -46,7 +51,6 @@ spec:
     - port: 4001
       targetPort: 4001
 ---
-# ==================== CATALOG SERVICE ====================
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -65,22 +69,28 @@ spec:
       containers:
         - name: catalog-service
           image: mohamedfarid22/depi:catalog-service
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4002
           env:
             - name: PORT
               value: "4002"
-            - name: DB_PATH
-              value: "/data/hexaxotics.db"
-          volumeMounts:
-            - name: sqlite-db
-              mountPath: /data/hexaxotics.db
-      volumes:
-        - name: sqlite-db
-          hostPath:
-            path: /mnt/depi-project/hexaxotics.db
-            type: File
+            - name: NODE_ENV
+              value: production
+            - name: TRUST_PROXY
+              value: "1"
+          envFrom:
+            - secretRef:
+                name: hexa-supabase
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4002
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 4002
 ---
 apiVersion: v1
 kind: Service
@@ -94,7 +104,6 @@ spec:
     - port: 4002
       targetPort: 4002
 ---
-# ==================== SEARCH SERVICE ====================
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -113,22 +122,28 @@ spec:
       containers:
         - name: search-service
           image: mohamedfarid22/depi:search-service
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4003
           env:
             - name: PORT
               value: "4003"
-            - name: DB_PATH
-              value: "/data/hexaxotics.db"
-          volumeMounts:
-            - name: sqlite-db
-              mountPath: /data/hexaxotics.db
-      volumes:
-        - name: sqlite-db
-          hostPath:
-            path: /mnt/depi-project/hexaxotics.db
-            type: File
+            - name: NODE_ENV
+              value: production
+            - name: TRUST_PROXY
+              value: "1"
+          envFrom:
+            - secretRef:
+                name: hexa-supabase
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4003
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 4003
 ---
 apiVersion: v1
 kind: Service
@@ -142,7 +157,6 @@ spec:
     - port: 4003
       targetPort: 4003
 ---
-# ==================== PAYMENT SERVICE ====================
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -161,22 +175,31 @@ spec:
       containers:
         - name: payment-service
           image: mohamedfarid22/depi:payment-service
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4004
           env:
             - name: PORT
               value: "4004"
-            - name: DB_PATH
-              value: "/data/hexaxotics.db"
-          volumeMounts:
-            - name: sqlite-db
-              mountPath: /data/hexaxotics.db
-      volumes:
-        - name: sqlite-db
-          hostPath:
-            path: /mnt/depi-project/hexaxotics.db
-            type: File
+            - name: NODE_ENV
+              value: production
+            - name: TRUST_PROXY
+              value: "1"
+          envFrom:
+            - secretRef:
+                name: hexa-supabase
+            - secretRef:
+                name: hexa-email
+                optional: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4004
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 4004
 ---
 apiVersion: v1
 kind: Service

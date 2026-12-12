@@ -26,3 +26,9 @@ pnpm-debug.log*
 # System files
 .DS_Store
 Thumbs.db
+
+# Ignore local credential files at every directory level
+.env.*
+*.env
+*.env.*
+!.env.example

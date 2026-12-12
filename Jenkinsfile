@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    parameters {
+        booleanParam(name: 'DEPLOY_TO_EC2', defaultValue: false, description: 'Deploy this build to EC2 after approval')
+    }
+
     environment {
         DOCKER_REPO = 'mohamedfarid22/depi'
     }
@@ -13,6 +17,7 @@ pipeline {
         }
 
         stage('Push') {
+            when { expression { params.DEPLOY_TO_EC2 } }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
                     sh '''
@@ -35,6 +40,7 @@ pipeline {
         }
 
         stage('Deploy') {
+            when { expression { params.DEPLOY_TO_EC2 } }
             steps {
                 withCredentials([
                     file(credentialsId: 'aws-ec2-key', variable: 'EC2_KEY'),
@@ -46,9 +52,10 @@ pipeline {
                             cd ~/depi-k8s
                             git fetch origin
                             git checkout dev
-                            git pull origin dev
+                            git pull --ff-only origin dev
 
                             sudo kubectl apply -f k8s/01-namespace.yaml
+                            sudo kubectl get secret hexa-supabase -n hexaxotics >/dev/null
                             sudo kubectl create configmap nginx-config --from-file=default.conf=nginx/nginx.conf -n hexaxotics --dry-run=client -o yaml | sudo kubectl apply -f -
 
                             if ! sudo kubectl get secret nginx-tls -n hexaxotics >/dev/null 2>&1; then
@@ -72,6 +79,7 @@ pipeline {
         }
 
         stage('Test') {
+            when { expression { params.DEPLOY_TO_EC2 } }
             steps {
                 withCredentials([string(credentialsId: 'aws-ec2-ip', variable: 'AWS_IP')]) {
                     sh '''

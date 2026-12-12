@@ -5,7 +5,7 @@ const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [userId, setUserId] = useState(() => localStorage.getItem('userId'));
+  const [userId, setUserId] = useState(() => localStorage.getItem('hexaSessionToken') ? localStorage.getItem('userId') : null);
   const [loading, setLoading] = useState(true);
 
   // Load user data on mount if userId exists
@@ -25,7 +25,8 @@ export function AuthProvider({ children }) {
           logout();
         }
       } catch (err) {
-        console.error("Auth load error:", err);
+        if (err.status === 401 || err.status === 403 || err.status === 404) logout();
+        else console.error('Auth load error:', err);
       } finally {
         setLoading(false);
       }
@@ -36,7 +37,8 @@ export function AuthProvider({ children }) {
 
   const login = async (username, password) => {
     const res = await authService.login(username, password);
-    if (res.success && res.userId) {
+    if (res.success && res.userId && res.sessionToken) {
+      localStorage.setItem('hexaSessionToken', res.sessionToken);
       localStorage.setItem('userId', res.userId);
       setUserId(res.userId);
       setUser(res.user);
@@ -51,10 +53,11 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    if (localStorage.getItem('hexaSessionToken')) authService.logout().catch(() => {});
+    localStorage.removeItem('hexaSessionToken');
     localStorage.removeItem('userId');
     setUserId(null);
     setUser(null);
-    authService.logout().catch(() => {});
   };
 
   const updateProfile = async (data) => {

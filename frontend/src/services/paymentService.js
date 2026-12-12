@@ -4,23 +4,25 @@ const BASE = API_URLS.PAYMENT_SERVICE;
 
 export const paymentService = {
   // POST /api/send-order-email
-  async sendOrderEmail({ userEmail, carModel, totalPrice, image }) {
+  async sendOrderEmail(orderId) {
     return request(`${BASE}/api/send-order-email`, {
       method: 'POST',
-      body: JSON.stringify({ userEmail, carModel, totalPrice, image }),
+      body: JSON.stringify({ orderId }),
     });
   },
 
   // POST /api/checkout
-  async checkout(orderData) {
+  async checkout(orderData, requestId) {
     return request(`${BASE}/api/checkout`, {
       method: 'POST',
+      headers: requestId ? { 'Idempotency-Key': requestId } : {},
       body: JSON.stringify(orderData),
     });
   },
 
   // GET /api/orders/:id
-  async getOrder(orderId) {
-    return request(`${BASE}/api/orders/${orderId}`);
+  async getOrder(orderId, receipt) {
+    const options = receipt ? { headers: { 'X-Order-Receipt': receipt } } : {};
+    return request(`${BASE}/api/orders/${orderId}`, options);
   }
 };

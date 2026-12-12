@@ -34,3 +34,9 @@ pnpm-debug.log*
 Thumbs.db
 
 *:Zone.Identifier
+
+# Ignore local credential files at every directory level
+.env.*
+*.env
+*.env.*
+!.env.example
