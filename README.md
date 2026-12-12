@@ -119,7 +119,10 @@
 ├── docs/
 │   └── supabase-ec2.md          # Supabase migration, EC2 env setup, and verification guide
 ├── frontend/                    # React/Vite SPA + multi-stage Dockerfile & Nginx static config
-├── k8s/                         # Kubernetes manifests (namespace, backend, frontend, nginx LB)
+├── k8s/                         # Modular Kubernetes manifests
+│   ├── 01-namespace.yaml        # hexaxotics namespace
+│   ├── deployments/             # Workload deployments (backend microservices, frontend, nginx)
+│   └── services/                # ClusterIP & LoadBalancer services
 ├── monitoring/                  # Isolated Prometheus, Node Exporter, cAdvisor & Grafana stack
 │   ├── docker-compose.yml
 │   ├── prometheus/
@@ -213,9 +216,8 @@ docker compose up -d
   4. **Test** *(when `DEPLOY_TO_EC2 = true`)*: Verifies readiness with `curl -fk https://$AWS_IP/api/user-service/health`.
 - **Kubernetes Manifests (`k8s/`):**
   - `01-namespace.yaml`: Creates the `hexaxotics` namespace.
-  - `02-backend.yaml`: Deploys the 4 microservices with `/health` readiness and `/live` liveness probes, reading Supabase credentials from the `hexa-supabase` Secret.
-  - `03-frontend.yaml`: Deploys the React frontend (`replicas: 2`).
-  - `04-nginx.yaml`: Exposes the Nginx HTTPS reverse proxy via a `LoadBalancer` service on port `443`.
+  - `deployments/`: Individual Deployment manifests for `user-service`, `catalog-service`, `search-service`, `payment-service` (with `/health` readiness and `/live` liveness probes reading `hexa-supabase` Secret), `frontend` (`replicas: 2`), and `nginx`.
+  - `services/`: Individual Service manifests for each backend microservice, `frontend`, and the `nginx` `LoadBalancer` service on port `443`.
 
 For complete production setup steps, see the **[Supabase and EC2 Setup Guide](docs/supabase-ec2.md)**.
 

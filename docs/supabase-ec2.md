@@ -88,7 +88,7 @@ For a manual rollout after the matching images are in the registry, use the comm
 ```bash
 sudo kubectl -n hexaxotics create configmap nginx-config \
   --from-file=default.conf=nginx/nginx.conf --dry-run=client -o yaml | sudo kubectl apply -f -
-sudo kubectl apply -f k8s/
+sudo kubectl apply -R -f k8s/
 sudo kubectl -n hexaxotics rollout restart deployment
 sudo kubectl -n hexaxotics rollout status deployment --timeout=180s
 ```

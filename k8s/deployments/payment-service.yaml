@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: hexaxotics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-service
+  template:
+    metadata:
+      labels:
+        app: payment-service
+    spec:
+      containers:
+        - name: payment-service
+          image: mohamedfarid22/depi:payment-service
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 4004
+          env:
+            - name: PORT
+              value: "4004"
+            - name: NODE_ENV
+              value: production
+            - name: TRUST_PROXY
+              value: "1"
+          envFrom:
+            - secretRef:
+                name: hexa-supabase
+            - secretRef:
+                name: hexa-email
+                optional: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4004
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 4004

@@ -33,16 +33,3 @@ spec:
         - name: nginx-tls
           secret:
             secretName: nginx-tls
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: nginx
-  namespace: hexaxotics
-spec:
-  type: LoadBalancer
-  selector:
-    app: nginx
-  ports:
-    - port: 443
-      targetPort: 443
