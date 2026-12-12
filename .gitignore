@@ -40,3 +40,8 @@ Thumbs.db
 *.env
 *.env.*
 !.env.example
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
